@@ -466,14 +466,16 @@ with transaction.atomic():  # كل أو لا شيء
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'my_db',
-        'USER': 'postgres',
-        'PASSWORD': '123',
-        'HOST': 'localhost',
-        'PORT': '5432',
+        'NAME': os.environ.get('DB_NAME', 'my_db'),
+        'USER': os.environ.get('DB_USER', 'postgres'),
+        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+        'HOST': os.environ.get('DB_HOST', 'localhost'),
+        'PORT': os.environ.get('DB_PORT', '5432'),
     }
 }
 ```
+
+كل القيم تأتي من ملف `.env` (انظر قسم [متغيرات البيئة](#متغيرات-البيئة)).
 
 ### علاقات الجداول
 
@@ -516,6 +518,9 @@ source venv/bin/activate        # Linux/Mac
 # تثبيت المكتبات
 pip install -r requirements.txt
 
+# إنشاء ملف الإعدادات وملء القيم
+cp .env.example .env
+
 # إنشاء قاعدة البيانات في PostgreSQL
 createdb my_db
 
@@ -555,6 +560,33 @@ flutter run
 1. أنشئ مشروع Firebase على [console.firebase.google.com](https://console.firebase.google.com)
 2. حمّل `google-services.json` في `mobile_app/android/app/`
 3. حمّل `GoogleService-Info.plist` في `mobile_app/ios/Runner/`
+
+---
+
+## متغيرات البيئة
+
+ينسخ الملف `.env.example` إلى `.env` ثم تُملأ القيم. الملف `.env` لا يُرفع إلى Git.
+
+| المتغير | الوصف | مثال |
+|---------|-------|------|
+| `DJANGO_SECRET_KEY` | مفتاح Django السري | سلسلة عشوائية طويلة |
+| `DJANGO_DEBUG` | وضع التصحيح | `True` / `False` |
+| `DJANGO_ALLOWED_HOSTS` | النطاقات المسموح بها، مفصولة بفاصلة | `localhost,127.0.0.1` |
+| `DB_NAME` | اسم قاعدة البيانات | `my_db` |
+| `DB_USER` | مستخدم قاعدة البيانات | `postgres` |
+| `DB_PASSWORD` | كلمة مرور قاعدة البيانات | — |
+| `DB_HOST` | عنوان قاعدة البيانات | `localhost` |
+| `DB_PORT` | منفذ قاعدة البيانات | `5432` |
+| `CORS_ALLOW_ALL_ORIGINS` | السماح لكل المصادر | `True` / `False` |
+| `CORS_ALLOWED_ORIGINS` | مصادر CORS، مفصولة بفاصلة | `http://localhost:3000` |
+
+في الإنتاج: ضع `DJANGO_DEBUG=False`، ومفتاحاً جديداً لـ `DJANGO_SECRET_KEY`، وحدّد `DJANGO_ALLOWED_HOSTS`.
+
+---
+
+## الرخصة
+
+هذا المشروع تحت رخصة [MIT](LICENSE).
 
 ---
 

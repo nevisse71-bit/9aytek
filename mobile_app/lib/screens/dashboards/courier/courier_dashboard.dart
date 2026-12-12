@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:mobile_app/theme/app_theme.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -29,6 +31,10 @@ class _CourierDashboardState extends State<CourierDashboard> {
   int _unreadCount = 0;
   bool _isLoading = true;
   double _walletBalance = 0.0;
+  final Map<int, MapController> _mapControllers = {};
+
+  MapController _mapControllerFor(int orderId) =>
+      _mapControllers.putIfAbsent(orderId, () => MapController());
 
   // Visual Theme Colors
   final Color primaryBlue = AppColors.primaryBlue;
@@ -41,6 +47,14 @@ class _CourierDashboardState extends State<CourierDashboard> {
     super.initState();
     _walletBalance = widget.user.walletBalance;
     _refreshData();
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _mapControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _refreshData() async {
@@ -554,9 +568,28 @@ class _CourierDashboardState extends State<CourierDashboard> {
         .toList();
 
     for (int i = 0; i < vendorLocs.length; i++) {
+      var lat = vendorLocs[i].lat!;
+      var lng = vendorLocs[i].lng!;
+
+      // Some vendors end up with (near-)identical coordinates (e.g. test
+      // accounts registered from the same device, or two shops that never
+      // set a real address). Their pins would then sit exactly on top of
+      // one another and hide all but the last one. Nudge a point outward
+      // — away from every store already placed — so each shop stays visible.
+      for (final existing in points.where((p) => p.isVendor)) {
+        final overlapping = (existing.point.latitude - lat).abs() < 0.0006 &&
+            (existing.point.longitude - lng).abs() < 0.0006;
+        if (overlapping) {
+          final angle = (i * 137.5) * (math.pi / 180); // golden angle
+          lat += 0.0015 * math.cos(angle);
+          lng += 0.0015 * math.sin(angle);
+          break;
+        }
+      }
+
       points.add(
         _RoutePoint(
-          point: LatLng(vendorLocs[i].lat!, vendorLocs[i].lng!),
+          point: LatLng(lat, lng),
           label: vendorLocs[i].name,
           shortLabel: vendorLocs.length > 1 ? 'M${i + 1}' : 'Magasin',
           color: AppColors.primaryBlue,
@@ -697,11 +730,32 @@ class _CourierDashboardState extends State<CourierDashboard> {
     final center = _computeMapCenter(routePoints);
     final zoom = _computeMapZoom(routePoints);
     final polylinePoints = routePoints.map((point) => point.point).toList();
+    final mapController = _mapControllerFor(order.id);
 
     return Stack(
       children: [
         FlutterMap(
-          options: MapOptions(center: center, zoom: zoom),
+          mapController: mapController,
+          options: MapOptions(
+            center: center,
+            zoom: zoom,
+            // The naive center/zoom above ignores the map widget's actual
+            // pixel size, so vendor markers can end up cropped outside the
+            // visible area (esp. in the short 260px card preview) when they
+            // sit close together far from the customer. fitBounds re-frames
+            // using the real rendered size once the map has laid out, so
+            // every marker (all vendors + customer) stays on screen.
+            onMapReady: () {
+              if (routePoints.length > 1) {
+                mapController.fitBounds(
+                  LatLngBounds.fromPoints(polylinePoints),
+                  options: const FitBoundsOptions(
+                    padding: EdgeInsets.all(48),
+                  ),
+                );
+              }
+            },
+          ),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',

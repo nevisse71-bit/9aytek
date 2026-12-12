@@ -9,14 +9,39 @@ import os
 # المسار الأساسي للمشروع
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# مفتاح الأمان 
-SECRET_KEY = 'django-insecure-&@j=dg%8wt^5xi=o#p=z0gks7c474effilx*n=i54ed*qyy3&m'
+
+def _load_env_file(path):
+    """Read simple KEY=VALUE lines from .env into os.environ (no extra library)."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_env_file(BASE_DIR / ".env")
+
+# مفتاح الأمان — ضع القيمة الحقيقية في ملف .env
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    "django-insecure-dev-only-change-me-in-env",
+)
 
 # وضع التصحيح
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
-# السماح بالوصول للسيرفر محلياً
-ALLOWED_HOSTS = ['*'] if DEBUG else ['localhost', '192.168.200.204']
+# السماح بالوصول للسيرفر
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
+    if host.strip()
+]
 
 # التطبيقات المسجلة
 INSTALLED_APPS = [
@@ -72,15 +97,15 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'backend.wsgi.application'
 
-# قاعدة البيانات (PostgreSQL)
+# قاعدة البيانات (PostgreSQL) — القيم من ملف .env
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'my_db',
-        'USER': 'postgres',
-        'PASSWORD': '123',
-        'HOST': 'localhost',
-        'PORT': '5432',
+        'NAME': os.environ.get('DB_NAME', 'my_db'),
+        'USER': os.environ.get('DB_USER', 'postgres'),
+        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+        'HOST': os.environ.get('DB_HOST', 'localhost'),
+        'PORT': os.environ.get('DB_PORT', '5432'),
     }
 }
 
@@ -104,7 +129,9 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 # --- إعدادات CORS (مهمة جداً لـ React) ---
-CORS_ALLOW_ALL_ORIGINS = True # لتسهيل التطوير حالياً
+CORS_ALLOW_ALL_ORIGINS = os.environ.get(
+    'CORS_ALLOW_ALL_ORIGINS', 'True'
+).lower() in ('1', 'true', 'yes')
 CORS_ALLOW_CREDENTIALS = True
 
 # --- إعدادات DRF و JWT (النظام التقليدي) ---
